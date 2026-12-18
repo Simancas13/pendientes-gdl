@@ -79,6 +79,8 @@ function crearDemo() {
       avances: 0, ultimo_avance: null });
   T('MARCE', 'Industrias Alfa', 'Cotizar sillas sala de juntas', 'ANSIEDAD', 8, 1, 6, 'Esperando medidas');
   T('MARCE', 'Grupo Delta', 'Enviar planos de distribución', 'ALEGRIA', 2, -5, 1);
+  T('PEPE', 'Industrias Alfa', 'Revisar propuesta comercial', 'ANSIEDAD', 4, -2, 1);
+  T('PEPE', 'Logística Vega', 'Junta de arranque de proyecto', 'ALEGRIA', 2, -6, 2);
   T('MARCE', 'Tecno Sur', 'Seguimiento a orden de compra', 'FURIA', 12, 4, 9, 'Cliente molesto');
   T('DANIELA', 'Manufacturas Orión', 'Agendar visita a planta', 'ALEGRIA', 3, -3, 0);
   T('DANIELA', 'Logística Vega', 'Factura del pedido', 'ANSIEDAD', 6, 0, 2);
@@ -177,7 +179,8 @@ let filtroUsr = null;
 const esSupervisor = () => yo?.rol === 'supervisor';
 // En la app real el servidor trata al supervisor como supervisor en cualquier vista; en demo, solo en el tablero
 const actuoComoSupervisor = () => esSupervisor() && (DB.demo ? vista === 'SUP' : true);
-const equipo = () => personas.filter((p) => p.rol === 'equipo').map((p) => p.nombre);
+// Todos los activos tienen pendientes, puntos y ranking (el supervisor también, como uno más)
+const equipo = () => personas.map((p) => p.nombre);
 
 function armar({ personas: ps, tareas: ts, cambios: cs }) {
   personas = ps;
@@ -824,7 +827,7 @@ function entrarApp() {
 
   if (esSupervisor()) {
     const vc = $('verComo');
-    vc.innerHTML = '<option value="SUP">Supervisor (tablero)</option>' + equipo().map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('');
+    vc.innerHTML = '<option value="SUP">Supervisor (tablero)</option>' + equipo().map((p) => `<option value="${esc(p)}">${esc(p)}${p === yo.nombre ? ' (mis pendientes)' : ''}</option>`).join('');
     vc.onchange = () => { vista = vc.value; filtroUsr = null; render(); };
     $('verComoWrap').hidden = false;
     vista = 'SUP';
