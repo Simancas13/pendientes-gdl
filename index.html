@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pendientes GDL</title>
+<meta name="theme-color" content="#2f6fed">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Pendientes">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- ---------- Inicio de sesión ---------- -->
+<section id="login" class="login" hidden>
+  <form id="formLogin" class="login-box">
+    <div class="login-logo">😤</div>
+    <h1>Pendientes GDL</h1>
+    <p class="sub">Entra con tu correo y contraseña</p>
+    <label>Correo <input type="email" id="lEmail" autocomplete="username" required></label>
+    <label>Contraseña <input type="password" id="lPass" autocomplete="current-password" required></label>
+    <button class="btn" type="submit" id="lBtn">Entrar</button>
+    <div class="login-err" id="lErr" hidden></div>
+  </form>
+</section>
+
+<!-- ---------- Cambio de contraseña obligatorio (primer ingreso) ---------- -->
+<section id="cambiarPass" class="login" hidden>
+  <form id="formPass" class="login-box">
+    <div class="login-logo">🔑</div>
+    <h1 id="pTitulo">Crea tu contraseña</h1>
+    <p class="sub">Es tu primer ingreso. Cambia la contraseña temporal por una tuya (mínimo 8 caracteres).</p>
+    <label>Contraseña nueva <input type="password" id="pNueva" autocomplete="new-password" minlength="8" required></label>
+    <label>Repítela <input type="password" id="pRepite" autocomplete="new-password" minlength="8" required></label>
+    <button class="btn" type="submit" id="pBtn">Guardar y entrar</button>
+    <div class="login-err" id="pErr" hidden></div>
+    <button class="btn sec" type="button" id="pSalir">Salir</button>
+  </form>
+</section>
+
+<!-- ---------- App ---------- -->
+<main id="app" hidden>
+  <div class="demo-banner" id="demoBanner" hidden>
+    MODO DEMO · datos de ejemplo que no se guardan. Conecta Supabase en <code>config.js</code>.
+  </div>
+  <header>
+    <div>
+      <h1 id="titulo">Pendientes GDL</h1>
+      <div class="sub" id="hoy"></div>
+    </div>
+    <div class="header-acc">
+      <label class="vercomo" id="verComoWrap" hidden>Ver como <select id="verComo"></select></label>
+      <button class="btn" id="nuevoBtn" hidden>+ Nuevo pendiente</button>
+      <button class="btn sec" id="salirBtn" hidden>Salir</button>
+    </div>
+  </header>
+
+  <div id="vistaUsr" class="usr" hidden></div>
+
+  <div id="vistaSup" hidden>
+    <section class="kpis" id="kpis"></section>
+    <div class="grid">
+      <div>
+        <section class="card">
+          <h2>Pendientes por persona</h2>
+          <div class="scroll"><table id="tablaPersonas"></table></div>
+        </section>
+        <section class="card">
+          <div class="filtros">
+            <h2 style="margin:0 auto 0 0" id="tituloLista">Pendientes</h2>
+            <span id="chips"></span>
+            <select id="verTerminados" aria-label="Mostrar">
+              <option value="abiertos">Solo abiertos</option>
+              <option value="todos">Incluir terminados</option>
+            </select>
+          </div>
+          <div id="lista"></div>
+        </section>
+      </div>
+      <aside>
+        <section class="card">
+          <h2>🔔 Cambios de fecha <span id="cuentaAvisos"></span></h2>
+          <ul class="avisos" id="avisos"></ul>
+        </section>
+        <section class="card">
+          <h2>🏆 Ranking del equipo</h2>
+          <ul class="ranking" id="rankingSup"></ul>
+        </section>
+        <section class="card">
+          <h2>Alertas del día</h2>
+          <div class="sub" style="margin-bottom:8px">Vista previa del mensaje que recibirá cada persona.</div>
+          <div class="wa" id="wa"></div>
+        </section>
+        <section class="card">
+          <h2>Reglas</h2>
+          <div class="sub" id="reglasTxt"></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<button class="fab" id="fab" hidden aria-label="Nuevo pendiente">+</button>
+<div class="toast" id="toast" role="status"></div>
+<div class="cargando" id="cargando" hidden>Guardando…</div>
+
+<!-- ---------- Nuevo pendiente ---------- -->
+<dialog id="dlg">
+  <form method="dialog" id="formNuevo">
+    <h2 style="margin:0">Nuevo pendiente</h2>
+    <label>Actividad <input id="fAct" required maxlength="140"></label>
+    <div class="fila">
+      <label id="lblPersona">Responsable <select id="fPersona"></select></label>
+      <label>Cliente <input id="fCliente" required maxlength="60"></label>
+    </div>
+    <div class="fila">
+      <label>Importancia
+        <select id="fImp"><option value="ALEGRIA">Alegría</option><option value="ANSIEDAD" selected>Ansiedad</option><option value="FURIA">Furia</option></select>
+      </label>
+      <label>Fecha compromiso <input type="date" id="fComp" required></label>
+    </div>
+    <label>Nota <input id="fNota" maxlength="140"></label>
+    <div class="dlg-acc">
+      <button class="btn sec" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn" value="ok">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ---------- Registrar avance ---------- -->
+<dialog id="dlgAv">
+  <form method="dialog" id="formAv">
+    <h2 style="margin:0" id="avTitulo">Registrar avance</h2>
+    <div class="sub" id="avCliente"></div>
+    <label>¿Qué avance hubo? <input id="avNota" maxlength="140" placeholder="Ej. Ya envié la cotización"></label>
+    <label>¿Cómo va?</label>
+    <div class="imp-opc" id="avImp"></div>
+    <label>Fecha compromiso <input type="date" id="avComp" required></label>
+    <div class="av-aviso" id="avAviso" hidden></div>
+    <label id="lblMotivo" hidden>Motivo del cambio de fecha <input id="avMotivo" maxlength="140" placeholder="Ej. El cliente pidió reprogramar"></label>
+    <div class="dlg-acc">
+      <button class="btn sec" value="cancel" formnovalidate>Cancelar</button>
+      <button class="btn" value="ok">Guardar</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- ---------- Personaje de Furia (diseño original) ---------- -->
+<div class="ov" id="furiaOv" hidden>
+  <div class="ov-box">
+    <svg class="furioso" viewBox="0 0 200 200" aria-hidden="true">
+      <g class="vapor"><circle cx="28" cy="70" r="11"/><circle cx="16" cy="50" r="8"/><circle cx="172" cy="70" r="11"/><circle cx="184" cy="50" r="8"/></g>
+      <ellipse cx="100" cy="118" rx="68" ry="66" fill="#e23b3b" stroke="#8f1b1b" stroke-width="5"/>
+      <ellipse cx="78" cy="84" rx="22" ry="12" fill="#ff7a7a" opacity=".45"/>
+      <path d="M56 86 L92 101" stroke="#2b0a0a" stroke-width="10" stroke-linecap="round"/>
+      <path d="M144 86 L108 101" stroke="#2b0a0a" stroke-width="10" stroke-linecap="round"/>
+      <circle cx="78" cy="114" r="12" fill="#fff"/><circle cx="81" cy="116" r="5.5" fill="#111"/>
+      <circle cx="122" cy="114" r="12" fill="#fff"/><circle cx="119" cy="116" r="5.5" fill="#111"/>
+      <rect x="68" y="141" width="64" height="24" rx="7" fill="#fff" stroke="#2b0a0a" stroke-width="4"/>
+      <path d="M68 153 H132 M84 141 V165 M100 141 V165 M116 141 V165" stroke="#2b0a0a" stroke-width="3"/>
+      <circle cx="34" cy="156" r="15" fill="#e23b3b" stroke="#8f1b1b" stroke-width="5"/>
+      <circle cx="166" cy="156" r="15" fill="#e23b3b" stroke="#8f1b1b" stroke-width="5"/>
+    </svg>
+    <h2 id="furiaTit">¡Pendientes en FURIA!</h2>
+    <p id="furiaTxt"></p>
+    <ul id="furiaLista"></ul>
+    <button id="furiaOk">Ya voy, ya voy 😤</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
