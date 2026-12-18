@@ -344,7 +344,7 @@ function render() {
 }
 
 /* ---------- Fondo según el ánimo de los pendientes ----------
-   Un pendiente abierto "tiene tema" si está vencido, sin movimiento o le cambiaron la fecha.
+   Un pendiente abierto "tiene tema" si ya pasó su fecha compromiso (aunque sea por 1 día) o le cambiaron la fecha.
    Furia: 40%+ de los abiertos con tema · Tristeza: 5+ con tema · Ansiedad: 1+ · Alegría: ninguno */
 const ANIMOS = {
   ALEGRIA:  { emoji: '😊', nombre: 'Alegría' },
@@ -354,7 +354,7 @@ const ANIMOS = {
 };
 function animo(lista) {
   const abiertas = lista.filter((t) => !t.terminado);
-  const conTema = abiertas.filter((t) => { const e = estado(t); return e.vencido || e.quieto || t.cambios.length > 0; }).length;
+  const conTema = abiertas.filter((t) => { const e = estado(t); return e.vencido || t.cambios.length > 0; }).length;
   if (abiertas.length && conTema / abiertas.length >= 0.4) return { k: 'FURIA', conTema, total: abiertas.length };
   if (conTema >= 5) return { k: 'TRISTEZA', conTema, total: abiertas.length };
   if (conTema >= 1) return { k: 'ANSIEDAD', conTema, total: abiertas.length };
@@ -366,7 +366,7 @@ function pintarAnimo(lista, esEquipo) {
   const el = $('animo');
   el.hidden = false;
   el.textContent = `${ANIMOS[a.k].emoji} ${esEquipo ? 'Ánimo del equipo' : 'Ánimo'}: ${ANIMOS[a.k].nombre}` +
-    (a.conTema ? ` · ${a.conTema} de ${a.total} pendientes con vencido, sin movimiento o cambio de fecha` : ' · todo al corriente');
+    (a.conTema ? ` · ${a.conTema} de ${a.total} pendientes retrasados o con cambio de fecha` : ' · todo al corriente');
 }
 
 /* ---------- Vista de usuario (celular) ---------- */
