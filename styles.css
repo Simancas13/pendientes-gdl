@@ -224,3 +224,4 @@
   body[data-animo="ANSIEDAD"] .animo { color:var(--ansiedad); }
   body[data-animo="TRISTEZA"] .animo { color:var(--tristeza); }
   body[data-animo="FURIA"]    .animo { color:var(--furia); }
+  .wa-msg .recordar { display:inline-block; margin-top:8px; white-space:nowrap; text-decoration:none; }

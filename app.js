@@ -616,11 +616,20 @@ function renderAlertas(conEstado) {
   const wa = $('wa');
   wa.innerHTML = '';
   const rk = ranking();
-  const msg = (para, txt) => {
+  const msg = (para, txt, email) => {
     const m = document.createElement('div');
     m.className = 'wa-msg';
     m.innerHTML = `<div class="wa-to">Para: ${esc(para)}</div>`;
     m.appendChild(document.createTextNode(txt));
+    // Recordatorio por correo: abre el correo de quien lo usa, ya escrito; la app no envía nada sola
+    if (email && puedeAsignar()) {
+      const a = document.createElement('a');
+      a.className = 'btn sm recordar';
+      a.textContent = '✉️ Recordar por correo';
+      a.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Pendientes GDL: recordatorio para ${para}`)}` +
+        `&body=${encodeURIComponent(txt + '\n\nRevísalos en la app: ' + location.origin + location.pathname)}`;
+      m.appendChild(a);
+    }
     wa.appendChild(m);
   };
   const hoyCambios = todosLosCambios().filter((x) => x.c.fecha === HOY || x.c.estado === 'pendiente');
@@ -634,16 +643,18 @@ function renderAlertas(conEstado) {
     const hoy = mias.filter((x) => x.e.diasVencido === 0);
     const furia = mias.filter((x) => x.e.furia);
     const quietos = mias.filter((x) => x.e.quieto);
-    if (!venc.length && !hoy.length && !furia.length && !quietos.length) continue;
+    const movidos = mias.filter((x) => x.t.cambios.length > 0);
+    if (!venc.length && !hoy.length && !furia.length && !quietos.length && !movidos.length) continue;
     const lineas = (arr, f) => arr.map((x) => `  • ${x.t.actividad} (${x.t.cliente})${f ? f(x) : ''}`).join('\n');
     let txt = `Hola ${bonito(p)} 👋 tus pendientes de hoy:\n`;
     if (venc.length) txt += `\n🔴 Vencidos (${venc.length})\n` + lineas(venc, (x) => ` – ${x.e.diasVencido} d`);
     if (hoy.length) txt += `\n⏰ Vencen hoy (${hoy.length})\n` + lineas(hoy);
     if (furia.length) txt += `\n😡 En Furia (${furia.length})\n` + lineas(furia);
+    if (movidos.length) txt += `\n📅 Con cambio de fecha (${movidos.length})\n` + lineas(movidos, (x) => ` – compromiso ${corta(x.t.compromiso)}`);
     if (quietos.length) txt += `\n💤 Sin movimiento ${REGLAS.diasSinMovimiento}+ días (${quietos.length})\n` + lineas(quietos);
     if (furia.length >= REGLAS.furiasParaPersonaje) txt += `\n\n😡😡😡 ¡Ya juntaste ${furia.length} FURIAS! Atiéndelas hoy.`;
     txt += `\n\n⭐ Llevas ${puntosPersona(p)} pts · lugar #${rk.findIndex((x) => x.p === p) + 1} de ${rk.length}`;
-    msg(bonito(p), txt);
+    msg(bonito(p), txt, personas.find((x) => x.nombre === p)?.email);
   }
   if (!wa.children.length) wa.innerHTML = '<div class="wa-msg">Hoy nadie tiene alertas 🎉</div>';
 }
