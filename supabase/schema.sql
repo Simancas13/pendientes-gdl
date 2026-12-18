@@ -18,10 +18,12 @@ create table if not exists public.personas (
   telefono  text,                                 -- WhatsApp (etapa 2)
   rol       text not null default 'equipo' check (rol in ('equipo', 'supervisor')),
   activo    boolean not null default true,
-  debe_cambiar_password boolean not null default true  -- primer ingreso: la app obliga a cambiar la contraseña temporal
+  debe_cambiar_password boolean not null default true,  -- primer ingreso: la app obliga a cambiar la contraseña temporal
+  puede_asignar boolean not null default false          -- puede asignar pendientes a otros y ver el tablero (ej. MAYRA)
 );
 -- Para bases creadas antes de esta columna
 alter table public.personas add column if not exists debe_cambiar_password boolean not null default true;
+alter table public.personas add column if not exists puede_asignar boolean not null default false;
 
 -- Persona que corresponde al usuario con sesión iniciada (null si no está dado de alta)
 create or replace function public.mi_persona_id() returns uuid
@@ -38,6 +40,17 @@ language sql stable security definer set search_path = public as $$
     where lower(email) = lower(auth.jwt() ->> 'email') and activo and rol = 'supervisor'
   )
 $$;
+
+-- Supervisor o alguien con permiso para asignar pendientes a otros (no edita ni aprueba lo de otros)
+create or replace function public.puede_asignar() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from personas
+    where lower(email) = lower(auth.jwt() ->> 'email') and activo and (rol = 'supervisor' or puede_asignar)
+  )
+$$;
+revoke all on function public.puede_asignar() from public, anon;
+grant execute on function public.puede_asignar() to authenticated;
 
 -- ---------- Pendientes ----------
 create table if not exists public.tareas (
@@ -90,7 +103,7 @@ begin
     new.ultimo_avance := null;
     if desde_app then
       new.creado_por := mi_persona_id();
-      if not es_supervisor() then new.persona_id := mi_persona_id(); end if;
+      if not puede_asignar() then new.persona_id := mi_persona_id(); end if;
     end if;
     return new;
   end if;
@@ -233,7 +246,7 @@ create policy tareas_ver on public.tareas for select to authenticated
 
 drop policy if exists tareas_crear on public.tareas;
 create policy tareas_crear on public.tareas for insert to authenticated
-  with check (mi_persona_id() is not null and (persona_id = mi_persona_id() or es_supervisor()));
+  with check (mi_persona_id() is not null and (persona_id = mi_persona_id() or puede_asignar()));
 
 drop policy if exists tareas_editar on public.tareas;
 create policy tareas_editar on public.tareas for update to authenticated

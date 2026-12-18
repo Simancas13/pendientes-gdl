@@ -48,7 +48,7 @@ function crearSupabase() {
     },
     async cargar() {
       const [p, t, c] = await Promise.all([
-        sb.from('personas').select('id,nombre,email,rol,activo,debe_cambiar_password').eq('activo', true).order('nombre'),
+        sb.from('personas').select('id,nombre,email,rol,activo,debe_cambiar_password,puede_asignar').eq('activo', true).order('nombre'),
         sb.from('tareas').select('*').order('id'),
         sb.from('cambios_fecha').select('*').order('id'),
       ]);
@@ -67,6 +67,9 @@ function crearDemo() {
   const nombres = ['LUIS', 'DANIELA', 'MARCE', 'MAYRA'];
   const ps = nombres.map((n, i) => ({ id: 'p' + i, nombre: n, email: n.toLowerCase() + '@demo', rol: 'equipo', activo: true, debe_cambiar_password: false }));
   ps.push({ id: 'sup', nombre: 'PEPE', email: 'pepe@demo', rol: 'supervisor', activo: true, debe_cambiar_password: false });
+  ps.find((p) => p.nombre === 'MAYRA').puede_asignar = true;
+  // ?como=mayra (u otro nombre) entra al demo como esa persona
+  const comoDemo = (new URLSearchParams(location.search).get('como') || 'pepe').toLowerCase() + '@demo';
   // ?primeravez en la URL simula el primer ingreso (pide cambiar contraseña)
   if (new URLSearchParams(location.search).has('primeravez')) ps.find((p) => p.id === 'sup').debe_cambiar_password = true;
   const pid = (n) => ps.find((p) => p.nombre === n).id;
@@ -120,9 +123,9 @@ function crearDemo() {
   const clon = (x) => JSON.parse(JSON.stringify(x));
   return {
     demo: true,
-    async sesionEmail() { return 'pepe@demo'; },
+    async sesionEmail() { return comoDemo; },
     async entrar() {}, async salir() {},
-    async cambiarPassword() { ps.find((p) => p.id === 'sup').debe_cambiar_password = false; },
+    async cambiarPassword() { ps.find((p) => p.email === comoDemo).debe_cambiar_password = false; },
     async cargar() { return clon({ personas: ps, tareas: ts, cambios: cs }); },
     async crear(row) {
       ts.push({ ...row, nota: row.nota || '', id: ++seq, ingreso: HOY, actualizado: HOY, terminado: false, terminado_en: null, avances: 0, ultimo_avance: null });
@@ -177,6 +180,10 @@ let filtro = { tipo: 'todos', persona: null };
 let filtroUsr = null;
 
 const esSupervisor = () => yo?.rol === 'supervisor';
+// Asignar pendientes a otros, ver el tablero y los recordatorios: supervisor o quien tenga puede_asignar (Mayra)
+const puedeAsignar = () => esSupervisor() || !!yo?.puede_asignar;
+// Editar pendientes de otros sigue siendo solo del supervisor (igual que en Supabase)
+const puedeEditar = (t) => esSupervisor() || t.persona === yo?.nombre;
 // En la app real el servidor trata al supervisor como supervisor en cualquier vista; en demo, solo en el tablero
 const actuoComoSupervisor = () => esSupervisor() && (DB.demo ? vista === 'SUP' : true);
 // Todos los activos tienen pendientes, puntos y ranking (el supervisor también, como uno más)
@@ -333,6 +340,33 @@ function render() {
   $('titulo').textContent = esSup ? 'Pendientes GDL' : 'Mis pendientes';
   $('hoy').textContent = 'Hoy: ' + larga(HOY);
   if (esSup) renderSup(); else renderUsuario(vista);
+  pintarAnimo(esSup ? tareas : tareas.filter((t) => t.persona === vista), esSup);
+}
+
+/* ---------- Fondo según el ánimo de los pendientes ----------
+   Un pendiente abierto "tiene tema" si está vencido, sin movimiento o le cambiaron la fecha.
+   Furia: 40%+ de los abiertos con tema · Tristeza: 5+ con tema · Ansiedad: 1+ · Alegría: ninguno */
+const ANIMOS = {
+  ALEGRIA:  { emoji: '😊', nombre: 'Alegría' },
+  ANSIEDAD: { emoji: '😬', nombre: 'Ansiedad' },
+  TRISTEZA: { emoji: '😢', nombre: 'Tristeza' },
+  FURIA:    { emoji: '😡', nombre: 'Furia' },
+};
+function animo(lista) {
+  const abiertas = lista.filter((t) => !t.terminado);
+  const conTema = abiertas.filter((t) => { const e = estado(t); return e.vencido || e.quieto || t.cambios.length > 0; }).length;
+  if (abiertas.length && conTema / abiertas.length >= 0.4) return { k: 'FURIA', conTema, total: abiertas.length };
+  if (conTema >= 5) return { k: 'TRISTEZA', conTema, total: abiertas.length };
+  if (conTema >= 1) return { k: 'ANSIEDAD', conTema, total: abiertas.length };
+  return { k: 'ALEGRIA', conTema, total: abiertas.length };
+}
+function pintarAnimo(lista, esEquipo) {
+  const a = animo(lista);
+  document.body.dataset.animo = a.k;
+  const el = $('animo');
+  el.hidden = false;
+  el.textContent = `${ANIMOS[a.k].emoji} ${esEquipo ? 'Ánimo del equipo' : 'Ánimo'}: ${ANIMOS[a.k].nombre}` +
+    (a.conTema ? ` · ${a.conTema} de ${a.total} pendientes con vencido, sin movimiento o cambio de fecha` : ' · todo al corriente');
 }
 
 /* ---------- Vista de usuario (celular) ---------- */
@@ -535,14 +569,14 @@ function renderSup() {
           <div class="t-act">${esc(t.actividad)}</div>
           <div class="t-meta">${esc(t.persona)} · ${esc(t.cliente)} · Ingreso ${corta(t.ingreso)} · Compromiso ${corta(t.compromiso)}${t.nota ? ` · "${esc(t.nota)}"` : ''}</div>
         </div>
-        <button class="pill ${t.imp}" title="Cambiar importancia" ${t.terminado ? 'disabled' : ''}>${NOMBRE_IMP[t.imp].toUpperCase()}</button>
+        <button class="pill ${t.imp}" title="Cambiar importancia" ${t.terminado || !puedeEditar(t) ? 'disabled' : ''}>${NOMBRE_IMP[t.imp].toUpperCase()}</button>
       </div>
       <div class="badges">${badges.join('')}</div>
-      ${t.terminado ? '' : `<div class="t-acc">
+      ${t.terminado || !puedeEditar(t) ? '' : `<div class="t-acc">
         <button class="btn sec sm" data-a="avance">Registrar avance</button>
         <button class="btn sec sm" data-a="terminar">✓ Terminar</button>
       </div>`}`;
-    d.querySelector('.pill').onclick = () => cambiarImportancia(t);
+    if (puedeEditar(t)) d.querySelector('.pill').onclick = () => cambiarImportancia(t);
     d.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => (b.dataset.a === 'avance' ? abrirAvance(t) : terminar(t))));
     lista.appendChild(d);
   }
@@ -721,7 +755,7 @@ function abrirNuevo() {
   $('formNuevo').reset();
   $('fComp').value = sumarDias(HOY, 3);
   $('fComp').min = HOY;
-  const opciones = esSupervisor() ? equipo() : [yo.nombre];
+  const opciones = puedeAsignar() ? equipo() : [yo.nombre];
   $('fPersona').innerHTML = opciones.map((p) => `<option>${esc(p)}</option>`).join('');
   const fijo = vista !== 'SUP' ? vista : filtro.persona;
   if (fijo && opciones.includes(fijo)) $('fPersona').value = fijo;
@@ -825,9 +859,11 @@ function entrarApp() {
   $('demoBanner').hidden = !DB.demo;
   $('salirBtn').hidden = DB.demo;
 
-  if (esSupervisor()) {
+  if (puedeAsignar()) {
     const vc = $('verComo');
-    vc.innerHTML = '<option value="SUP">Supervisor (tablero)</option>' + equipo().map((p) => `<option value="${esc(p)}">${esc(p)}${p === yo.nombre ? ' (mis pendientes)' : ''}</option>`).join('');
+    // El supervisor puede ver la vista de cada quien; quien solo asigna ve el tablero y la suya
+    const vistas = esSupervisor() ? equipo() : [yo.nombre];
+    vc.innerHTML = `<option value="SUP">${esSupervisor() ? 'Supervisor (tablero)' : 'Tablero del equipo'}</option>` + vistas.map((p) => `<option value="${esc(p)}">${esc(p)}${p === yo.nombre ? ' (mis pendientes)' : ''}</option>`).join('');
     vc.onchange = () => { vista = vc.value; filtroUsr = null; render(); };
     $('verComoWrap').hidden = false;
     vista = 'SUP';

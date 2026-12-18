@@ -210,3 +210,17 @@
   .login-err { background:var(--furia-soft); color:var(--furia); border-radius:8px; padding:8px 10px; font-size:.85rem; font-weight:600; }
   button:disabled { opacity:.6; cursor:default; }
   main { padding-bottom:max(64px, env(safe-area-inset-bottom)); }
+
+  /* Fondo según el ánimo de los pendientes (lo pone app.js en body[data-animo]) */
+  :root { --tristeza:#3a6fd8; --tristeza-soft:#e4ecfb; }
+  @media (prefers-color-scheme: dark) { :root { --tristeza:#7aa2ff; --tristeza-soft:#1b2640; } }
+  body { transition: background-color .6s ease; }
+  body[data-animo="ALEGRIA"]  { background:var(--alegria-soft); }
+  body[data-animo="ANSIEDAD"] { background:var(--ansiedad-soft); }
+  body[data-animo="TRISTEZA"] { background:var(--tristeza-soft); }
+  body[data-animo="FURIA"]    { background:var(--furia-soft); }
+  .animo { display:inline-block; margin-top:6px; padding:3px 10px; border-radius:999px; font-size:.8rem; font-weight:600; background:var(--card); border:1px solid var(--border); }
+  body[data-animo="ALEGRIA"]  .animo { color:var(--alegria); }
+  body[data-animo="ANSIEDAD"] .animo { color:var(--ansiedad); }
+  body[data-animo="TRISTEZA"] .animo { color:var(--tristeza); }
+  body[data-animo="FURIA"]    .animo { color:var(--furia); }
