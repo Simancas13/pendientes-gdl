@@ -15,7 +15,7 @@ create table if not exists public.personas (
   id        uuid primary key default gen_random_uuid(),
   nombre    text not null unique,                 -- ej. 'LUIS'
   email     text not null unique,                 -- correo con el que inicia sesión
-  telefono  text,                                 -- WhatsApp (etapa 2)
+  telefono  text,                                 -- celular para WhatsApp, ej. 523312345678 (lo captura el supervisor)
   rol       text not null default 'equipo' check (rol in ('equipo', 'supervisor')),
   activo    boolean not null default true,
   debe_cambiar_password boolean not null default true,  -- primer ingreso: la app obliga a cambiar la contraseña temporal
@@ -225,6 +225,29 @@ $$;
 
 revoke all on function public.password_cambiado() from public, anon;
 grant execute on function public.password_cambiado() to authenticated;
+
+-- El supervisor captura el celular (WhatsApp) de cada persona.
+-- Acepta 10 dígitos (se le agrega la lada 52) o 12 dígitos que empiecen con 52; vacío = sin celular.
+create or replace function public.guardar_telefono(p_persona uuid, p_telefono text) returns text
+language plpgsql security definer set search_path = public as $$
+declare d text;
+begin
+  if not es_supervisor() then raise exception 'Solo el supervisor puede capturar celulares'; end if;
+  d := regexp_replace(coalesce(p_telefono, ''), '\D', '', 'g');
+  if d = '' then
+    d := null;
+  elsif length(d) = 10 then
+    d := '52' || d;
+  elsif not (length(d) = 12 and left(d, 2) = '52') then
+    raise exception 'Celular inválido: escribe 10 dígitos (ej. 33 1234 5678)';
+  end if;
+  update personas set telefono = d where id = p_persona;
+  if not found then raise exception 'Esa persona no existe'; end if;
+  return d;
+end $$;
+
+revoke all on function public.guardar_telefono(uuid, text) from public, anon;
+grant execute on function public.guardar_telefono(uuid, text) to authenticated;
 
 -- =====================================================================
 --  Permisos (Row Level Security)

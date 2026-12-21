@@ -48,7 +48,7 @@ function crearSupabase() {
     },
     async cargar() {
       const [p, t, c] = await Promise.all([
-        sb.from('personas').select('id,nombre,email,rol,activo,debe_cambiar_password,puede_asignar').eq('activo', true).order('nombre'),
+        sb.from('personas').select('id,nombre,email,telefono,rol,activo,debe_cambiar_password,puede_asignar').eq('activo', true).order('nombre'),
         sb.from('tareas').select('*').order('id'),
         sb.from('cambios_fecha').select('*').order('id'),
       ]);
@@ -58,6 +58,7 @@ function crearSupabase() {
     async actualizar(id, campos) { return ok(await sb.from('tareas').update(campos).eq('id', id).select().single()); },
     async pedirCambio(id, nueva, motivo) { return ok(await sb.rpc('pedir_cambio_fecha', { p_tarea: id, p_nueva: nueva, p_motivo: motivo })); },
     async resolverCambio(id, aprobar) { ok(await sb.rpc('resolver_cambio', { p_cambio: id, p_aprobar: aprobar })); },
+    async guardarTelefono(id, tel) { return ok(await sb.rpc('guardar_telefono', { p_persona: id, p_telefono: tel })); },
   };
 }
 
@@ -156,6 +157,13 @@ function crearDemo() {
       if (primero) t.compromiso = nueva;
       t.actualizado = HOY;
       return primero ? 'aplicado' : 'pendiente';
+    },
+    async guardarTelefono(id, tel) {
+      let d = String(tel || '').replace(/\D/g, '');
+      if (d.length === 10) d = '52' + d;
+      else if (d && !(d.length === 12 && d.startsWith('52'))) throw new Error('Celular inválido: escribe 10 dígitos (ej. 33 1234 5678)');
+      ps.find((p) => p.id === id).telefono = d || null;
+      return d || null;
     },
     async resolverCambio(id, aprobar) {
       const c = cs.find((x) => x.id === id);
@@ -584,6 +592,7 @@ function renderSup() {
   renderAvisos();
   renderRanking($('rankingSup'), null);
   renderAlertas(conEstado);
+  renderCelulares();
   $('reglasTxt').textContent = textoReglas();
 }
 
@@ -616,19 +625,40 @@ function renderAlertas(conEstado) {
   const wa = $('wa');
   wa.innerHTML = '';
   const rk = ranking();
-  const msg = (para, txt, email) => {
+  // Recordatorios: abren Outlook web o WhatsApp de quien los usa, ya escritos; la app no envía nada sola
+  const boton = (texto, href) => {
+    const a = document.createElement('a');
+    a.className = 'btn sm recordar';
+    a.textContent = texto;
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    return a;
+  };
+  const msg = (para, txt, persona) => {
     const m = document.createElement('div');
     m.className = 'wa-msg';
     m.innerHTML = `<div class="wa-to">Para: ${esc(para)}</div>`;
     m.appendChild(document.createTextNode(txt));
-    // Recordatorio por correo: abre el correo de quien lo usa, ya escrito; la app no envía nada sola
-    if (email && puedeAsignar()) {
-      const a = document.createElement('a');
-      a.className = 'btn sm recordar';
-      a.textContent = '✉️ Recordar por correo';
-      a.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(`Pendientes GDL: recordatorio para ${para}`)}` +
-        `&body=${encodeURIComponent(txt + '\n\nRevísalos en la app: ' + location.origin + location.pathname)}`;
-      m.appendChild(a);
+    if (persona && puedeAsignar()) {
+      const cuerpo = txt + '\n\nRevísalos en la app: ' + location.origin + location.pathname;
+      const acc = document.createElement('div');
+      acc.className = 'recordar-acc';
+      if (persona.email) {
+        acc.appendChild(boton('✉️ Recordar por correo',
+          'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(persona.email) +
+          '&subject=' + encodeURIComponent(`Pendientes GDL: recordatorio para ${para}`) +
+          '&body=' + encodeURIComponent(cuerpo)));
+      }
+      if (persona.telefono) {
+        acc.appendChild(boton('💬 Recordar por WhatsApp', `https://wa.me/${persona.telefono}?text=${encodeURIComponent(cuerpo)}`));
+      } else {
+        const sin = document.createElement('span');
+        sin.className = 'sin-cel';
+        sin.textContent = esSupervisor() ? 'Sin celular: captúralo en "Celulares del equipo"' : 'Sin celular para WhatsApp';
+        acc.appendChild(sin);
+      }
+      m.appendChild(acc);
     }
     wa.appendChild(m);
   };
@@ -654,9 +684,31 @@ function renderAlertas(conEstado) {
     if (quietos.length) txt += `\n💤 Sin movimiento ${REGLAS.diasSinMovimiento}+ días (${quietos.length})\n` + lineas(quietos);
     if (furia.length >= REGLAS.furiasParaPersonaje) txt += `\n\n😡😡😡 ¡Ya juntaste ${furia.length} FURIAS! Atiéndelas hoy.`;
     txt += `\n\n⭐ Llevas ${puntosPersona(p)} pts · lugar #${rk.findIndex((x) => x.p === p) + 1} de ${rk.length}`;
-    msg(bonito(p), txt, personas.find((x) => x.nombre === p)?.email);
+    msg(bonito(p), txt, personas.find((x) => x.nombre === p));
   }
   if (!wa.children.length) wa.innerHTML = '<div class="wa-msg">Hoy nadie tiene alertas 🎉</div>';
+}
+
+// Captura de celulares (solo supervisor). Se guardan como 52 + 10 dígitos.
+const celularBonito = (t) => (t ? `+52 ${t.slice(2, 4)} ${t.slice(4, 8)} ${t.slice(8)}` : '');
+function renderCelulares() {
+  const card = $('celCard');
+  card.hidden = !esSupervisor();
+  if (card.hidden) return;
+  const ul = $('celulares');
+  ul.innerHTML = '';
+  for (const p of personas) {
+    const li = document.createElement('li');
+    li.innerHTML = `<label>${esc(bonito(p.nombre))}
+        <input type="tel" inputmode="numeric" placeholder="10 dígitos, ej. 33 1234 5678" value="${esc(p.telefono ? p.telefono.slice(2) : '')}"></label>
+      <button class="btn sec sm">Guardar</button>`;
+    const inp = li.querySelector('input');
+    li.querySelector('button').onclick = () => accion(async () => {
+      const t = await DB.guardarTelefono(p.id, inp.value);
+      toast('📱', t ? `${bonito(p.nombre)}: ${celularBonito(t)}` : `${bonito(p.nombre)}: sin celular`, true);
+    });
+    ul.appendChild(li);
+  }
 }
 
 /* =====================================================================

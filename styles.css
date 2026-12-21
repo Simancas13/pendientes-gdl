@@ -224,4 +224,10 @@
   body[data-animo="ANSIEDAD"] .animo { color:var(--ansiedad); }
   body[data-animo="TRISTEZA"] .animo { color:var(--tristeza); }
   body[data-animo="FURIA"]    .animo { color:var(--furia); }
-  .wa-msg .recordar { display:inline-block; margin-top:8px; white-space:nowrap; text-decoration:none; }
+  .recordar-acc { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-top:8px; white-space:normal; }
+  .wa-msg .recordar { display:inline-block; white-space:nowrap; text-decoration:none; }
+  .sin-cel { font-size:.75rem; opacity:.7; }
+  .celulares { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+  .celulares li { display:flex; gap:8px; align-items:flex-end; }
+  .celulares label { flex:1; display:grid; gap:2px; font-size:.8rem; color:var(--muted); }
+  .celulares input { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:7px 8px; color:var(--text); font-size:.9rem; }
