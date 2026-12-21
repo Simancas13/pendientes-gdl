@@ -9,6 +9,8 @@ const PTS = Object.assign({ aTiempo: 10, porDiaAntes: 2, maxDiasAntes: 5, tarde:
 const REGLAS = Object.assign({ diasSinMovimiento: 3, diasAbierto: 5, furiasParaPersonaje: 3 }, CFG.REGLAS);
 const ZONA = CFG.ZONA || 'America/Mexico_City';
 const MODO_DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+// iPhone / iPad (el iPad moderno se presenta como Mac, pero tiene pantalla táctil)
+const ES_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
 const IMPORTANCIAS = ['ALEGRIA', 'ANSIEDAD', 'FURIA'];
 const NOMBRE_IMP = { ALEGRIA: 'Alegría', ANSIEDAD: 'Ansiedad', FURIA: 'Furia' };
@@ -626,13 +628,12 @@ function renderAlertas(conEstado) {
   wa.innerHTML = '';
   const rk = ranking();
   // Recordatorios: abren Outlook web o WhatsApp de quien los usa, ya escritos; la app no envía nada sola
-  const boton = (texto, href) => {
+  const boton = (texto, href, pestanaNueva) => {
     const a = document.createElement('a');
     a.className = 'btn sm recordar';
     a.textContent = texto;
     a.href = href;
-    a.target = '_blank';
-    a.rel = 'noopener';
+    if (pestanaNueva) { a.target = '_blank'; a.rel = 'noopener'; }
     return a;
   };
   const msg = (para, txt, persona) => {
@@ -645,13 +646,16 @@ function renderAlertas(conEstado) {
       const acc = document.createElement('div');
       acc.className = 'recordar-acc';
       if (persona.email) {
-        acc.appendChild(boton('✉️ Recordar por correo',
-          'https://outlook.office.com/mail/deeplink/compose?to=' + encodeURIComponent(persona.email) +
+        // iPhone/iPad: abre la app de Outlook directo. Mac y otros: mailto, que abre la app de
+        // correo predeterminada (Outlook, si está configurado como predeterminado).
+        const q = 'to=' + encodeURIComponent(persona.email) +
           '&subject=' + encodeURIComponent(`Pendientes GDL: recordatorio para ${para}`) +
-          '&body=' + encodeURIComponent(cuerpo)));
+          '&body=' + encodeURIComponent(cuerpo);
+        acc.appendChild(boton('✉️ Recordar por correo',
+          ES_IOS ? 'ms-outlook://compose?' + q : `mailto:${encodeURIComponent(persona.email)}?` + q.replace(/^to=[^&]*&/, '')));
       }
       if (persona.telefono) {
-        acc.appendChild(boton('💬 Recordar por WhatsApp', `https://wa.me/${persona.telefono}?text=${encodeURIComponent(cuerpo)}`));
+        acc.appendChild(boton('💬 Recordar por WhatsApp', `https://wa.me/${persona.telefono}?text=${encodeURIComponent(cuerpo)}`, true));
       } else {
         const sin = document.createElement('span');
         sin.className = 'sin-cel';
